@@ -40,24 +40,121 @@ let blockAt=0;function setBlock(i){blockAt=W(Math.round(i));block[0].put(blockAt
 function works(){for(const[f,d]of[[.045,1],[.20,-1],[.33,1],[.44,-1],[.62,1],[.72,-1],[.86,1]]){const i=N*f;for(let k=0;k<5;k++)props.put('drum',i+k*2.6,d*(7.2-k*.55),.51,R()*6);props.barrier(i+14,d*5.6,0);props.barrier(i+15.5,d*5.0,.08);for(let k=0;k<4;k++)props.put('cone',i+17+k*2.6,d*(5+k*.6),.36,R()*6)}}
 // ---- rules ----
 const DIFF={
-  easy:  {label:'Easy',  ar:'سهل',    speedMul:.84,accMul:.80,aggr:.45,steerMul:.80,nitroGap:72,packBase:1,packMax:2,bustTime:5.0,escTime:8, escDist:90, respawn:6.5,nextHunt:14,blockMin:1300,blockVar:600,meDmg:.65,copDmg:1.35,tone:''},
-  normal:{label:'Normal',ar:'متوسط',  speedMul:1,  accMul:1,  aggr:1,  steerMul:1,  nitroGap:40,packBase:2,packMax:3,bustTime:3.4,escTime:14,escDist:120,respawn:3.5,nextHunt:9, blockMin:900, blockVar:500,meDmg:1,  copDmg:1,   tone:'gold'},
-  hard:  {label:'Hard',  ar:'صعب',    speedMul:1.09,accMul:1.18,aggr:1.30,steerMul:1.22,nitroGap:24,packBase:3,packMax:3,bustTime:2.4,escTime:18,escDist:145,respawn:2.2,nextHunt:7, blockMin:650, blockVar:400,meDmg:1.25,copDmg:.78,tone:'gold'},
-  insane:{label:'Insane',ar:'مستحيل', speedMul:1.18,accMul:1.32,aggr:1.55,steerMul:1.40,nitroGap:14,packBase:3,packMax:3,bustTime:1.8,escTime:24,escDist:175,respawn:1.4,nextHunt:5, blockMin:500, blockVar:300,meDmg:1.5, copDmg:.60,tone:'red'}
+  free:  {label:'Free Roam',ar:'بدون شرطة',speedMul:0,  accMul:0,  aggr:0,  steerMul:0,  nitroGap:999,packBase:0,packMax:0,bustTime:999,escTime:999,escDist:9999,respawn:999,nextHunt:999,blockMin:9999,blockVar:0,meDmg:.65,copDmg:1,  tone:'',noPolice:true},
+  easy:  {label:'Easy',     ar:'سهل',      speedMul:.84,accMul:.80,aggr:.45,steerMul:.80,nitroGap:72, packBase:1,packMax:2,bustTime:5.0,escTime:8,  escDist:90,  respawn:6.5,nextHunt:14, blockMin:1300,blockVar:600,meDmg:.65,copDmg:1.35,tone:''},
+  normal:{label:'Normal',   ar:'متوسط',    speedMul:1,  accMul:1,  aggr:1,  steerMul:1,  nitroGap:40, packBase:2,packMax:3,bustTime:3.4,escTime:14, escDist:120, respawn:3.5,nextHunt:9,  blockMin:900, blockVar:500,meDmg:1,  copDmg:1,   tone:'gold'},
+  hard:  {label:'Hard',     ar:'صعب',      speedMul:1.09,accMul:1.18,aggr:1.30,steerMul:1.22,nitroGap:24,packBase:3,packMax:3,bustTime:2.4,escTime:18, escDist:145, respawn:2.2,nextHunt:7,  blockMin:650, blockVar:400,meDmg:1.25,copDmg:.78,tone:'gold'},
+  insane:{label:'Insane',   ar:'مستحيل',   speedMul:1.18,accMul:1.32,aggr:1.55,steerMul:1.40,nitroGap:14,packBase:3,packMax:3,bustTime:1.8,escTime:24, escDist:175, respawn:1.4,nextHunt:5,  blockMin:500, blockVar:300,meDmg:1.5, copDmg:.60,tone:'red'}
 };
-const DIFF_KEYS=['easy','normal','hard','insane'];
-let savedDiff='normal';try{const s=localStorage.getItem('chase_diff');if(s&&DIFF[s])savedDiff=s}catch{}
-const G={mode:'demo',t:0,bust:0,esc:0,hunt:true,score:0,slow:0,slowE:1,nitro:1,view:0,cash:0,heat:1,auto2:0,pop:[],hits:[],shake:0,cut:true,msg:0,diff:savedDiff};
+const DIFF_KEYS=['free','easy','normal','hard','insane'];
+const INPUT_LABELS={kb:'كيبورد · Keyboard',xbox:'إكس بوكس · Xbox',wheel:'ستيرنج ويل · Wheel'};
+const SET_DEF={diff:'normal',input:'kb',sens:1,accel:1};
+let SET={...SET_DEF};
+try{
+  const raw=localStorage.getItem('chase_settings');
+  if(raw){const p=JSON.parse(raw);if(p&&typeof p==='object'){if(DIFF[p.diff])SET.diff=p.diff;if(INPUT_LABELS[p.input])SET.input=p.input;if(isFinite(+p.sens))SET.sens=cl(+p.sens,.5,2);if(isFinite(+p.accel))SET.accel=cl(+p.accel,.6,2)}}
+  else{const sd=localStorage.getItem('chase_diff');if(sd&&DIFF[sd])SET.diff=sd}
+}catch{}
+const saveSet=()=>{try{localStorage.setItem('chase_settings',JSON.stringify(SET));localStorage.setItem('chase_diff',SET.diff)}catch{}};
+const G={mode:'demo',t:0,bust:0,esc:0,hunt:true,score:0,slow:0,slowE:1,nitro:1,view:0,cash:0,heat:1,auto2:0,pop:[],hits:[],shake:0,cut:true,msg:0,diff:SET.diff,cfgOpen:false};
 const getDiff=()=>DIFF[G.diff]||DIFF.normal;
-function syncDiffUI(){const d=getDiff(),tag=$('diffTag');if(tag){tag.textContent=d.ar+' · '+d.label;tag.dataset.diff=G.diff}document.querySelectorAll('.diff-btn').forEach(b=>b.classList.toggle('on',b.dataset.diff===G.diff))}
-function setDiff(id,notify=false){if(!DIFF[id])return;const ch=G.diff!==id;G.diff=id;try{localStorage.setItem('chase_diff',id)}catch{}syncDiffUI();if(G.mode=='demo'&&ch)reset();else if(notify&&ch){const d=getDiff();pop('Difficulty: '+d.label,d.ar,d.tone);if(G.hunt){let on=0;for(const c of pack)if(c.on&&!c.rb)on++;for(const c of pack)if(on>packN()&&c.on&&!c.rb&&c!==chase){off(c);on--}}}}
-function reset(){const d=getDiff(),n=d.packBase;mend(me);me.put(4,1.8,0,14);G.heat=1;pack.forEach((c,i)=>{if(i<n){mend(c);c.on=1;c.out=0;c.sd=0;c.tm=i*3;c.put(i==0?7:i==1?-1:-7,i==0?-3.4:i==1?-2.6:3.2,0,i==0?15:17)}else off(c)});setBlock(300);G.bust=G.esc=0;G.nitro=G.slowE=1;G.hunt=true;G.cut=true;G.over=0;syncDiffUI()}
+function applyCarTune(){me.acc=12.5*SET.accel}
+function syncSetUI(){
+  const d=getDiff(),tag=$('diffTag');
+  if(tag){tag.textContent=d.ar+' · '+d.label;tag.dataset.diff=G.diff}
+  document.querySelectorAll('.diff-btn').forEach(b=>b.classList.toggle('on',b.dataset.diff===G.diff));
+  document.querySelectorAll('.inp-btn').forEach(b=>b.classList.toggle('on',b.dataset.inp===SET.input));
+  const ss=$('sensRange'),sv=$('sensVal'),aa=$('accelRange'),av=$('accelVal');
+  if(ss)ss.value=SET.sens;if(sv)sv.textContent=SET.sens.toFixed(2)+'x';
+  if(aa)aa.value=SET.accel;if(av)av.textContent=SET.accel.toFixed(2)+'x';
+  updatePadUI();
+}
+function toggleCfg(force){
+  const el=$('settings');if(!el)return;
+  G.cfgOpen=force===undefined?!G.cfgOpen:!!force;
+  el.classList.toggle('open',G.cfgOpen);
+  if(G.cfgOpen)syncSetUI();
+}
+function setDiff(id,notify=false){
+  if(!DIFF[id])return;const ch=G.diff!==id;G.diff=SET.diff=id;saveSet();syncSetUI();
+  if(G.mode=='demo'&&ch){reset();return}
+  if(!ch)return;
+  const d=getDiff();
+  if(notify)pop(d.noPolice?'Free Roam':'Difficulty: '+d.label,d.ar,d.tone);
+  if(d.noPolice){G.hunt=false;G.bust=G.esc=0;pack.forEach(off);block.forEach(off);return}
+  if(!G.hunt){G.hunt=true;G.esc=G.bust=0;for(let i=0;i<d.packBase;i++)join(pack[i],i==0);setBlock(me.t.i+Math.round((d.blockMin+R()*d.blockVar)/DS));return}
+  let on=0;for(const c of pack)if(c.on&&!c.rb)on++;
+  for(const c of pack)if(on>packN()&&c.on&&!c.rb&&c!==chase){off(c);on--}
+  for(const c of pack)if(on<packN()&&(!c.on||c.rb)){join(c,G.side=!G.side);on++}
+}
+function setInput(id){if(!INPUT_LABELS[id])return;SET.input=id;saveSet();syncSetUI()}
+function reset(){
+  const d=getDiff(),n=d.noPolice?0:d.packBase;
+  mend(me);applyCarTune();me.put(4,1.8,0,14);G.heat=1;
+  pack.forEach((c,i)=>{if(i<n){mend(c);c.on=1;c.out=0;c.sd=0;c.tm=i*3;c.put(i==0?7:i==1?-1:-7,i==0?-3.4:i==1?-2.6:3.2,0,i==0?15:17)}else off(c)});
+  if(d.noPolice){block.forEach(off);G.hunt=false}else{setBlock(300);G.hunt=true}
+  G.bust=G.esc=0;G.nitro=G.slowE=1;G.cut=true;G.over=0;syncSetUI()
+}
 function pop(a,b='',k=''){G.pop.push({a,b,k,t:0});if(G.pop.length>3)G.pop.shift()}
+// ---- gamepad / steering wheel ----
+const GP={prevCam:false,prevRst:false,prevSlow:false,base:{},name:'',ok:false};
+function getPad(){
+  const list=navigator.getGamepads?.();if(!list)return null;
+  let best=null;for(const p of list){if(!p||!p.connected)continue;if(SET.input==='wheel'&&/wheel|g29|g920|g923|thrustmaster|fanatec|t150|t300|racing/i.test(p.id))return p;if(!best)best=p}
+  return best;
+}
+function updatePadUI(){
+  const st=$('padStat');if(!st)return;
+  const p=getPad();
+  if(p){GP.ok=true;GP.name=p.id;st.classList.add('on');st.textContent='متصل: '+(p.id.length>38?p.id.slice(0,38)+'…':p.id)}
+  else{GP.ok=false;GP.name='';st.classList.remove('on');st.textContent='غير متصل — وصّل اليد أو الستيرنج واضغط أي زر'}
+}
+addEventListener('gamepadconnected',()=>{GP.base={};updatePadUI()});
+addEventListener('gamepaddisconnected',()=>{GP.base={};updatePadUI()});
+function readPad(){
+  const p=getPad();if(!p)return null;
+  const isWheel=SET.input==='wheel',dz=isWheel?.02:.10;
+  let st=p.axes[0]||0;st=Math.abs(st)<dz?0:Math.sign(st)*(Math.abs(st)-dz)/(1-dz);
+  let thr=0,brk=0;
+  const btn=i=>!!p.buttons[i]?.pressed,val=i=>p.buttons[i]?.value||0;
+  const b7=val(7),b6=val(6);
+  if(b7>.02||b6>.02){thr=b7;brk=b6}
+  else if(isWheel){
+    // Auto-calibrate pedal axis rest position (handles both 0-rest and +1-rest pedals)
+    const id=p.id,B=(GP.base[id]||=(p.axes.map(v=>v)));
+    const readPedal=idx=>{const v=p.axes[idx];if(v===undefined)return 0;const b=B[idx]??0;if(b>.5)return cl((b-v)/Math.max(.5,b+1),0,1);if(b<-.5)return cl((v-b)/Math.max(.5,1-b),0,1);return 0};
+    thr=Math.max(readPedal(2),readPedal(5),p.axes[1]<-.12?cl(-p.axes[1],0,1):0);
+    brk=Math.max(readPedal(3),readPedal(1)>.12?cl(p.axes[1],0,1):0);
+  }
+  const hand=isWheel?(btn(0)||btn(1)||btn(4)||btn(5)):(btn(0)||btn(1)||btn(2));
+  const nitro=isWheel?(btn(2)||btn(3)):(btn(4)||btn(5));
+  const slowBtn=btn(3);if(slowBtn&&!GP.prevSlow&&!isWheel)G.slow=!G.slow;GP.prevSlow=slowBtn;
+  const camBtn=btn(8);if(camBtn&&!GP.prevCam){G.view=(G.view+1)%3;G.cut=true}GP.prevCam=camBtn;
+  const rstBtn=btn(9);if(rstBtn&&!GP.prevRst)reset();GP.prevRst=rstBtn;
+  return {steer:st,throttle:thr,brake:brk,hand,nitro,back:btn(11)};
+}
 works();reset();
 const K={};let snd=null;const inp={},ai={};
-G.useSnd=s=>snd=s;const wake=e=>{if(G.mode=='demo'){G.mode='play';$('kb').classList.add('off');$('hud').classList.remove('off');reset();if(!snd)try{snd=new Snd(sndP)}catch{}snd?.A.resume()}};
+G.useSnd=s=>snd=s;const wake=e=>{if(G.cfgOpen)return;if(G.mode=='demo'){G.mode='play';$('kb').classList.add('off');$('hud').classList.remove('off');reset();if(!snd)try{snd=new Snd(sndP)}catch{}snd?.A.resume()}};
+$('openSet')?.addEventListener('pointerdown',e=>{e.stopPropagation();toggleCfg(true)});
+$('openSetHud')?.addEventListener('pointerdown',e=>{e.stopPropagation();toggleCfg()});
+$('closeSet')?.addEventListener('pointerdown',e=>{e.stopPropagation();toggleCfg(false)});
+$('resetSet')?.addEventListener('pointerdown',e=>{e.stopPropagation();SET={...SET_DEF};saveSet();applyCarTune();setDiff(SET.diff,G.mode=='play');syncSetUI()});
+$('settings')?.addEventListener('pointerdown',e=>{e.stopPropagation();if(e.target.id==='settings')toggleCfg(false)});
 document.querySelectorAll('.diff-btn').forEach(b=>b.addEventListener('pointerdown',e=>{e.stopPropagation();setDiff(b.dataset.diff,G.mode=='play')}));
-addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const dm=e.code.match(/^(?:Digit|Numpad)([1-4])$/);if(dm){setDiff(DIFF_KEYS[+dm[1]-1],G.mode=='play');return}if(/^(Arrow|Space)/.test(e.code))e.preventDefault();const first=G.mode=='demo';wake();if(!e.repeat&&!first){if(e.code=='KeyC')G.view=(G.view+1)%3,G.cut=true;if(e.code=='KeyR')reset()}K[e.code]=1});addEventListener('keyup',e=>K[e.code]=0);addEventListener('blur',()=>{for(const k in K)K[k]=0});$('c').addEventListener('pointerdown',wake);
+document.querySelectorAll('.inp-btn').forEach(b=>b.addEventListener('pointerdown',e=>{e.stopPropagation();setInput(b.dataset.inp)}));
+$('sensRange')?.addEventListener('input',e=>{e.stopPropagation();SET.sens=+e.target.value;saveSet();syncSetUI()});
+$('accelRange')?.addEventListener('input',e=>{e.stopPropagation();SET.accel=+e.target.value;applyCarTune();saveSet();syncSetUI()});
+addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.code==='Escape'&&G.cfgOpen){toggleCfg(false);return}
+  if(e.code==='KeyO'&&!e.repeat){toggleCfg();return}
+  const dm=e.code.match(/^(?:Digit|Numpad)([0-4])$/);if(dm){setDiff(DIFF_KEYS[+dm[1]],G.mode=='play');return}
+  if(G.cfgOpen)return;
+  if(/^(Arrow|Space)/.test(e.code))e.preventDefault();
+  const first=G.mode=='demo';wake();if(!e.repeat&&!first){if(e.code=='KeyC')G.view=(G.view+1)%3,G.cut=true;if(e.code=='KeyR')reset()}K[e.code]=1
+});
+addEventListener('keyup',e=>K[e.code]=0);addEventListener('blur',()=>{for(const k in K)K[k]=0});$('c').addEventListener('pointerdown',wake);
 const spray=(c,dt)=>{const s=Math.abs(c.vF);if(s<7)return;const rate=Math.min(1,s/45);for(const[k,q]of c.v.wheels.entries()){if(k<2)continue;if(R()<dt*46*rate){const p=q.h.getWorldPosition(v1);const sm=c.drift>.2;fx.add(p.x+(R()-.5)*.3,p.y-.15,p.z+(R()-.5)*.3,c.vx*.42+(R()-.5)*2.4,1.1+R()*1.5,c.vz*.42+(R()-.5)*2.4,{l:.7+R()*.6,s:.45,w:2.7,a:(sm?.34:NIGHT?.34:.13)*rate,c:NIGHT?[.17,.165,.17]:sm?[.82,.76,.68]:[.86,.76,.62],dr:1.7,g:.8})}
   if(R()<dt*5*rate){if(NIGHT)continue;const p=q.h.getWorldPosition(v1);const o=R();fx.add(p.x,p.y-.1,p.z,c.vx*.5+(R()-.5)*4,1.5+R()*2.6,c.vz*.5+(R()-.5)*4,{l:1.4+R(),s:.10,a:1,c:o<.5?[.5,.19,.03]:[.52,.34,.06],dr:1.4,g:3,k:2})}}};
 const v1=new T.Vector3(),v2=new T.Vector3(),v3=new T.Vector3(),n1=new T.Vector3();
@@ -101,8 +198,15 @@ function flying(c,dt){const b=c.rb;b.step(dt,land(c));if(Math.abs(b.t.lat)>13||!
 function step(dt){ G.t+=dt;me.dmg=Math.max(0,me.dmg-dt*.012);
   const L=K.ArrowLeft||K.KeyA?1:0,Rr=K.ArrowRight||K.KeyD?1:0; let c;
   if(G.mode=='demo'||G.auto){drive(me,Math.sin(G.t*.23)*2.6*(Math.abs(((blockAt-me.t.i+N)%N)-20)<90?0:1),G.autoV||58,inp);c=inp;const da=((blockAt-me.t.i+N)%N)*DS;if(da<130)c.steer=drive(me,0,58,ai).steer}
-  else{c=inp;c.throttle=K.ArrowUp||K.KeyW?1:0;c.brake=K.ArrowDown||K.KeyS?1:0;c.steer=Rr-L;c.hand=!!K.Space;c.nitro=!!(K.ShiftLeft||K.ShiftRight)&&G.nitro>.02;
-    if(!c.steer&&!c.hand&&me.vF>8){const i=W(me.t.i+4),y=Math.atan2(-tr.tx[i],-tr.tz[i])-me.yaw,a=Math.atan2(Math.sin(y),Math.cos(y));if(Math.abs(a)<.5)me.yaw+=a*Math.min(1,dt*.5)}}   // gentle help to stay with the road
+  else{c=inp;const gp=SET.input!=='kb'?readPad():null;if(G.cfgOpen&&(G.t%1<.02))updatePadUI();
+    const kThr=K.ArrowUp||K.KeyW?1:0,kBrk=K.ArrowDown||K.KeyS?1:0,kStr=Rr-L;
+    c.throttle=Math.max(kThr,gp?gp.throttle:0);
+    c.brake=Math.max(kBrk,gp?gp.brake:0);
+    const rawStr=gp&&Math.abs(gp.steer)>0?gp.steer:kStr;
+    c.steer=cl(rawStr*SET.sens,-1.25,1.25);
+    c.hand=!!K.Space||!!(gp&&gp.hand);
+    c.nitro=(!!(K.ShiftLeft||K.ShiftRight)||!!(gp&&gp.nitro))&&G.nitro>.02;
+    if(!c.steer&&!c.hand&&me.vF>8&&SET.input==='kb'){const i=W(me.t.i+4),y=Math.atan2(-tr.tx[i],-tr.tz[i])-me.yaw,a=Math.atan2(Math.sin(y),Math.cos(y));if(Math.abs(a)<.5)me.yaw+=a*Math.min(1,dt*.5)}}   // gentle help to stay with the road
   G.nitro=cl(G.nitro+(c.nitro&&c.throttle?-dt/4.5:dt/11*(me.drift>.18?3:1)),0,1); me.thr+=((c.throttle||0)-(me.thr||0))*Math.min(1,dt*10); if(!isFinite(me.thr))me.thr=0;
   if(me.rb)flying(me,dt);else me.step(dt,c); {let n=0;const near=me.rb||G.over?1:0;for(const c of pack){if(!c.on)continue;if(c.rb){flying(c,dt);continue}const role=n==0?1:n==1?0:2;n++;if(!G.hunt){c.step(dt,{throttle:0,brake:.4,steer:0});continue}
       const cb=((blockAt-c.t.i+N)%N)*DS;c.hold=cb<170;police(c,me,dt,ai,role,pack,near,getDiff());if(c.hold){const th=ai.throttle,br=ai.brake,i=pack.indexOf(c);c.lt+=cl(Math.sin(blockAt)*.8-c.lt,-6*dt,6*dt);const ahead=pack.some(o=>o!==c&&o.on&&!o.rb&&gap(c,o)>0&&gap(c,o)<9)||gap(c,me)>-2&&gap(c,me)<9;drive(c,c.lt,95,ai);ai.throttle=ahead?0:th;ai.brake=ahead?.3:br}c.step(dt,ai)}
@@ -116,9 +220,9 @@ function step(dt){ G.t+=dt;me.dmg=Math.max(0,me.dmg-dt*.012);
   sparks.step(dt);bits.step(dt);
   if(NIGHT)for(const v of vents){const x=v.x-me.x,z=v.z-me.z;if(x*x+z*z<8100&&R()<dt*13)fx.add(v.x+(R()-.5)*.5,v.y+.1,v.z+(R()-.5)*.5,(R()-.5)*.5+.5,1.3+R()*.9,(R()-.5)*.5,{l:2.2+R()*1.6,s:.5,w:1.25,a:.17,c:v.c,dr:.5,g:-.12})}
   // roadblock moves ahead once passed
-  const db=((me.t.i-blockAt+N)%N)*DS; if(db>140&&db<LEN*.5){if(G.mode=='play'&&!G.over&&!block.some(b=>b.out)){G.cash+=250;pop('Roadblock cleared','+250')}block.forEach(b=>b.out=0);setBlock(me.t.i+Math.round((getDiff().blockMin+R()*getDiff().blockVar)/DS))}
+  const noPol=!!getDiff().noPolice;const db=((me.t.i-blockAt+N)%N)*DS; if(!noPol&&db>140&&db<LEN*.5){if(G.mode=='play'&&!G.over&&!block.some(b=>b.out)){G.cash+=250;pop('Roadblock cleared','+250')}block.forEach(b=>b.out=0);setBlock(me.t.i+Math.round((getDiff().blockMin+R()*getDiff().blockVar)/DS))}
   // caught or away
-  const d=Math.hypot(chase.x-me.x,chase.z-me.z); if(G.mode=='play'&&!G.over){
+  const d=Math.hypot(chase.x-me.x,chase.z-me.z); if(G.mode=='play'&&!G.over&&!noPol){
     if(G.hunt){const df=getDiff();G.bust=cl(G.bust+(Math.abs(me.vF)<7&&d<11&&!chase.rb?dt/df.bustTime:-dt/2.5),0,1);G.esc=cl(G.esc+(d>df.escDist?dt/df.escTime:-dt/2),0,1);if(G.bust>=1){G.over=3.6;G.busted=1;pop('Busted','','red')}
       if(G.esc>=1){G.hunt=false;G.esc=0;G.next=df.nextHunt;G.cash+=1000;pop('Escaped','+1000','gold');pack.forEach(c=>c.rb||off(c))}
       let on=0;for(const c of pack){if(c.on&&!c.rb){on++;if(Math.abs(gap(c,me))>95){c.lost=(c.lost||0)+dt;if(c.lost>2.5){c.lost=0;join(c,G.side=!G.side)}}else c.lost=0}}

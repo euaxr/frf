@@ -183,12 +183,13 @@ export function drive(c,lat,speed,out){ // follows the road at an offset
   let k=0;for(let j=5;j<c.vF*1.5/DS+8;j+=5)k=Math.max(k,Math.abs(tr.k[W(c.t.i+j)]));const vm=Math.min(speed,Math.sqrt(c.grip*1.12/Math.max(k,1e-4)));out.throttle=c.vF<vm?1:0;out.brake=c.vF>vm+3?Math.min(1,(c.vF-vm)/8):0;out.hand=false;out.nitro=false;return out}
 export function gap(a,b){let d=(b.t.i+b.t.f)-(a.t.i+a.t.f);d=((d%N)+N)%N;if(d>N/2)d-=N;return d*DS}   // metres from a to b along the road
 // one car of the pack. role 0 = beside you, leaning in; 1 = in front, braking; 2 = on your rear bumper
-export function police(c,p,dt,out,role=0,others=[],calm=0){ const g=gap(c,p),t=(c.tm=(c.tm||0)+dt),L=p.t.lat; // g > 0: c is behind the player
-  const hard=calm?.35:1,sd=c.sd=Math.abs(g)<9||!c.sd?(c.t.lat>=L?1:-1)*(Math.abs(L)>4.6&&Math.abs(c.t.lat)<9?1:1):c.sd;let side=sd;if(L*side>4.4)side=c.sd=-side; // no room between you and the rail: other side
+export function police(c,p,dt,out,role=0,others=[],calm=0,cfg=null){ const g=gap(c,p),t=(c.tm=(c.tm||0)+dt),L=p.t.lat; // g > 0: c is behind the player
+  const sp=cfg?.speedMul??1,ac=cfg?.accMul??1,ag=cfg?.aggr??1,st=cfg?.steerMul??1,ng=cfg?.nitroGap??40;
+  const hard=(calm?.35:1)*ag,sd=c.sd=Math.abs(g)<9||!c.sd?(c.t.lat>=L?1:-1)*(Math.abs(L)>4.6&&Math.abs(c.t.lat)<9?1:1):c.sd;let side=sd;if(L*side>4.4)side=c.sd=-side; // no room between you and the rail: other side
   let lat,want; const hit=Math.sin(t*(role==2?1.5:1.15)+c.id*2.1);
-  if(role==1){ if(g>-7){lat=L+side*2.75;want=p.vF+Math.min(20,9+g*.35)}else{lat=L*.9+Math.sin(t*.8)*.8;const tg=-13;want=p.vF+Math.max(-9,Math.min(12,(g-tg)*.9));if(hit>.55&&g>-20)want-=7*hard} }
-  else if(role==2){ if(g>14){lat=L*.6+Math.sin(t*.7);want=p.vF+Math.min(26,8+g*.35)}else if(g<2){lat=L+side*2.9;want=p.vF-6}else{lat=L+side*.75;want=p.vF+(hit>.2?7*hard:Math.max(-3,(g-6.5)*1.5))} }
-  else{ if(g>12){lat=L*.5+side*2.4;want=p.vF+Math.min(26,8+g*.35)}else{const press=hit>-.1;lat=L+side*(press?1.15:2.7);want=p.vF+Math.max(-12,Math.min(12,(g+.9)*2.1))} }
+  if(role==1){ if(g>-7){lat=L+side*2.75;want=p.vF+Math.min(20*sp,9+g*.35)}else{lat=L*.9+Math.sin(t*.8)*.8;const tg=-13;want=p.vF+Math.max(-9,Math.min(12,(g-tg)*.9));if(hit>.55&&g>-20)want-=7*hard} }
+  else if(role==2){ if(g>14){lat=L*.6+Math.sin(t*.7);want=p.vF+Math.min(26*sp,8+g*.35)}else if(g<2){lat=L+side*2.9;want=p.vF-6}else{lat=L+side*.75;want=p.vF+(hit>.2?7*hard:Math.max(-3,(g-6.5)*1.5))} }
+  else{ if(g>12){lat=L*.5+side*2.4;want=p.vF+Math.min(26*sp,8+g*.35)}else{const press=hit>-.1;lat=L+side*(press?1.15:2.7);want=p.vF+Math.max(-12,Math.min(12,(g+.9)*2.1))} }
   for(const o of others){if(o===c||o.rb||o.on===0)continue;const q=gap(c,o),d=c.t.lat-o.t.lat;if(Math.abs(q)<5.6&&Math.abs(d)<2.4)lat+=(d>=0?1:-1)*(2.5-Math.abs(d))*1.1;else if(q>0&&q<11&&Math.abs(d)<1.9)want=Math.min(want,o.vF+(q-6)*.8)}
-  lat=Math.max(-6.5,Math.min(6.5,lat));c.lt=c.lt??c.t.lat;if(!c.hold){const m=(Math.abs(g)<14?7.5:5)*dt;c.lt+=Math.max(-m,Math.min(m,lat-c.lt))}
-  drive(c,c.lt,Math.max(9,want),out);if(g<12&&g>-30&&c.vF<want){out.throttle=1;out.brake=0} c.max=g>25?104:g>6?96:92;c.acc=g>6?21:16; out.nitro=g>40; return out}
+  lat=Math.max(-6.5,Math.min(6.5,lat));c.lt=c.lt??c.t.lat;if(!c.hold){const m=(Math.abs(g)<14?7.5:5)*st*dt;c.lt+=Math.max(-m,Math.min(m,lat-c.lt))}
+  drive(c,c.lt,Math.max(9,want),out);if(g<12&&g>-30&&c.vF<want){out.throttle=1;out.brake=0} c.max=(g>25?104:g>6?96:92)*sp;c.acc=(g>6?21:16)*ac; out.nitro=g>ng; return out}

@@ -64,7 +64,7 @@ const SET_DEF={diff:'normal',input:'kb',dmode:'weave',car:'bmw',sens:1,accel:1,v
 let SET={...SET_DEF};
 try{
   const raw=localStorage.getItem('chase_settings');
-  if(raw){const p=JSON.parse(raw);if(p&&typeof p==='object'){if(DIFF[p.diff])SET.diff=p.diff;if(INPUT_LABELS[p.input])SET.input=p.input;if(DMODES[p.dmode])SET.dmode=p.dmode;if(p.car==='bmw'||p.car==='porsche')SET.car=p.car;if(isFinite(+p.sens))SET.sens=cl(+p.sens,.2,4);if(isFinite(+p.accel))SET.accel=cl(+p.accel,.6,2.5);if(isFinite(+p.vol))SET.vol=cl(+p.vol,0,1);if(typeof p.mute==='boolean')SET.mute=p.mute;if(isFinite(+p.radioVol))SET.radioVol=cl(+p.radioVol,0,1);if(typeof p.traffic==='boolean')SET.traffic=p.traffic;if(isFinite(+p.trafCount))SET.trafCount=cl(Math.round(+p.trafCount),0,24);if(isFinite(+p.trafSpeed))SET.trafSpeed=cl(+p.trafSpeed,.3,2.5);if(isFinite(+p.radioIdx))SET.radioIdx=Math.max(0,Math.floor(+p.radioIdx))}}
+  if(raw){const p=JSON.parse(raw);if(p&&typeof p==='object'){if(DIFF[p.diff])SET.diff=p.diff;if(INPUT_LABELS[p.input])SET.input=p.input;if(DMODES[p.dmode])SET.dmode=p.dmode;if(p.car==='bmw'||p.car==='porsche')SET.car=p.car;if(isFinite(+p.sens))SET.sens=cl(+p.sens,.10,4);if(isFinite(+p.accel))SET.accel=cl(+p.accel,.40,2.5);if(isFinite(+p.vol))SET.vol=cl(+p.vol,0,1);if(typeof p.mute==='boolean')SET.mute=p.mute;if(isFinite(+p.radioVol))SET.radioVol=cl(+p.radioVol,0,1);if(typeof p.traffic==='boolean')SET.traffic=p.traffic;if(isFinite(+p.trafCount))SET.trafCount=cl(Math.round(+p.trafCount),0,24);if(isFinite(+p.trafSpeed))SET.trafSpeed=cl(+p.trafSpeed,.3,2.5);if(isFinite(+p.radioIdx))SET.radioIdx=Math.max(0,Math.floor(+p.radioIdx))}}
   else{const sd=localStorage.getItem('chase_diff');if(sd&&DIFF[sd])SET.diff=sd}
 }catch{}
 const saveSet=()=>{try{localStorage.setItem('chase_settings',JSON.stringify(SET));localStorage.setItem('chase_diff',SET.diff)}catch{}};
@@ -175,7 +175,7 @@ function toggleCfg(force){
 function setDriveMode(id){if(!DMODES[id])return;SET.dmode=id;applyCarTune();saveSet();syncSetUI();if(G.mode=='play')pop('Mode: '+DMODES[id].label,DMODES[id].ar,'gold')}
 function selectMap(id){if(!MAP_NAMES[id])return;try{localStorage.setItem('chase_map',id)}catch{}if(id===MAP_ID){toggleCfg(false);return}const u=new URL(location.href);u.searchParams.set('map',id);location.href=u.toString()}
 // ---- garage / Porsche GT3 RS loader ----
-const CAR_STATE={porsche:null,loading:false,bmwMeshes:null};
+const CAR_STATE={porsche:null,loading:false,bmwMeshes:null,wheels:[]};
 function setCarStat(msg,ok=false){const el=$('carStat');if(!el)return;el.textContent=msg;el.classList.toggle('on',ok)}
 function hideBMW(hide){
   if(!CAR_STATE.bmwMeshes){
@@ -215,6 +215,22 @@ async function ensurePorsche(){
     const box2=new T.Box3().setFromObject(m),ct2=new T.Vector3();
     box2.getCenter(ct2);
     m.position.set(-ct2.x,-box2.min.y,-ct2.z);
+    // Group each Porsche wheel node into a centered pivot so it spins & steers cleanly
+    const wheelNodes=[];
+    m.traverse(o=>{if(/style_1_chrome_wheels_20x9(\.\d+)?$/.test(o.name))wheelNodes.push(o)});
+    CAR_STATE.wheels=[];
+    wrap.updateMatrixWorld(true);
+    const wInv=new T.Matrix4().copy(wrap.matrixWorld).invert();
+    for(const wn of wheelNodes){
+      const wb=new T.Box3().setFromObject(wn);if(wb.isEmpty())continue;
+      const wc=new T.Vector3();wb.getCenter(wc);wc.applyMatrix4(wInv);
+      const steerGrp=new T.Group(),spinGrp=new T.Group();
+      steerGrp.position.copy(wc);
+      steerGrp.add(spinGrp);
+      wrap.add(steerGrp);
+      spinGrp.attach(wn);
+      CAR_STATE.wheels.push({steerGrp,spinGrp,front:wc.z<0});
+    }
     CAR_STATE.porsche=wrap;
     me.v.body.add(wrap);
     setCarStat('Porsche GT3 RS جاهزة!',true);
@@ -346,11 +362,11 @@ const vents=[];if(NIGHT)for(let s=60,k=0;s<LEN-40;s+=88+(k*37%50),k++){const o=a
 // ---- crashes ----
 const loose=[];const toss=(c,g,off,h,m,kx,ky,kz,sp)=>{ // a part leaves the car and becomes a solid piece
   const r=c.v.root;r.updateMatrixWorld();const b=new Body(Math.max(h.x*.9,.05),Math.max(h.y*.9,.04),Math.max(h.z*.9,.05),m,null,{e:.22,mu:.5});b.p.copy(off).applyMatrix4(c.v.body.matrixWorld);b.q.copy(r.quaternion);b.v.set(c.vx*.86+kx,ky,c.vz*.86+kz);b.w.set(R()-.5,R()-.5,R()-.5).multiplyScalar(sp);nearest(b.p.x,b.p.z,c.t.i,b.t);scene.add(g);loose.push({g,b,t:16});if(loose.length>26){const o=loose.shift();scene.remove(o.g)}};
-const part=(c,w,kx=0,ky=2,kz=0)=>{if(w.startsWith('lamp')){if(c.v.shell.gone.has(w))return;c.v.shell.drop(w,1);c[w]=0;const p=c.v.body.localToWorld(v1.set(w=='lampL'?-.68:.68,.55,-1.95));bits.burst(0,p.x,p.y,p.z,c.vx,1.5,c.vz,16,.035);snd?.glass?.(.35);return}
+const part=(c,w,kx=0,ky=2,kz=0)=>{if(c===me&&SET.car==='porsche'&&CAR_STATE.porsche)return;if(w.startsWith('lamp')){if(c.v.shell.gone.has(w))return;c.v.shell.drop(w,1);c[w]=0;const p=c.v.body.localToWorld(v1.set(w=='lampL'?-.68:.68,.55,-1.95));bits.burst(0,p.x,p.y,p.z,c.vx,1.5,c.vz,16,.035);snd?.glass?.(.35);return}
   if(w.startsWith('win')){if(c.v.shell.gone.has(w))return;c.v.shell.drop(w,1);const p=c.v.body.localToWorld(v1.set(w=='winL'?-.66:w=='winR'?.66:0,1,w=='winB'?1.3:.1));bits.burst(0,p.x,p.y,p.z,c.vx,1.5,c.vz,46,.04);snd?.glass?.(.8);return}
   const d=c.v.shell.drop(w);if(!d)return;toss(c,d.g,d.c,d.h,8,kx+(R()-.5)*3,ky+R()*2.5,kz+(R()-.5)*3,16);snd?.crunch?.(.3)};
-const wheelOff=(c,k)=>{const w=c.v.wheels[k];if(!w.h.visible)return;const g=new T.Group(),q=w.h.clone();q.position.set(0,0,0);g.add(q);w.h.visible=false;toss(c,g,w.h.position.clone(),v1.set(.15,.34,.34).clone(),14,(R()-.5)*8,3+R()*4,(R()-.5)*8,20)};
-function mend(c){c.v.shell.repair();c.dmg=0;c.rb=null;c.lampL=c.lampR=1;c.v.wheels.forEach(w=>{w.h.visible=true;w.bent=0});if(c.v.bar)c.v.bar.g.visible=true;c.v.root.quaternion.identity()}
+const wheelOff=(c,k)=>{if(c===me&&SET.car==='porsche'&&CAR_STATE.porsche)return;const w=c.v.wheels[k];if(!w.h.visible)return;const g=new T.Group(),q=w.h.clone();q.position.set(0,0,0);g.add(q);w.h.visible=false;toss(c,g,w.h.position.clone(),v1.set(.15,.34,.34).clone(),14,(R()-.5)*8,3+R()*4,(R()-.5)*8,20)};
+function mend(c){c.v.shell.repair();c.dmg=0;c.rb=null;c.lampL=c.lampR=1;c.v.wheels.forEach(w=>{w.h.visible=true;w.bent=0});if(c.v.bar)c.v.bar.g.visible=true;c.v.root.quaternion.identity();if(c===me&&SET.car==='porsche'&&CAR_STATE.porsche)hideBMW(true)}
 // a car leaves the ground: from now on it is a free body
 function launch(c,ux,uz,vn,ox,oz){if(c.rb)return;c.pose(rt);const b=new Body(.92,.55,2.1,1.35,CAR_PTS,{e:.18,mu:.62});b.q.copy(c.v.root.quaternion);b.p.set(c.x,baseY(c.x,c.z)+.52,c.z);const up=cl(vn*.13,1.2,5.6);b.v.set(c.vx,up,c.vz);const side=Math.sign((oz-c.z)*ux-(ox-c.x)*uz)||1;b.w.set(uz*vn*.085,c.spin*1.1+side*vn*.05,-ux*vn*.085).addScaledVector(v1.set((R()-.5),(R()-.5)*.6,(R()-.5)),1.6);Object.assign(b.t,c.t);c.rb=b;c.air=0}
 function land(c){return(x,y,z,h,sl,s,vw)=>{ // each time the body touches the road or a rail while tumbling
@@ -455,7 +471,7 @@ function mirror(){ const n=U.uPN.value,p=U.uPP.value;const f=cam.getWorldDirecti
 const inCar=c=>{const x=cam.position.x-c.x,z=cam.position.z-c.z,s=Math.sin(c.yaw),k=Math.cos(c.yaw),al=-x*s-z*k,lt=x*k-z*s;return Math.abs(al)<2.7&&Math.abs(lt)<1.35};const lam=[];let level=2;const LV=[[1600,4],[1330,4],[1080,4],[920,4],[800,4],[680,2],[560,2]];
 function size(){const [h,ms]=G.res||LV[level],a=innerWidth/innerHeight,H=Math.round(Math.min(h,innerHeight*devicePixelRatio)),Wd=Math.round(H*a);post.size(Wd,H,ms);U.uH.value=H;cam.aspect=a;const rw=Math.max(64,Wd>>1),rh=Math.max(64,H>>1);if(RT.width!=rw||RT.height!=rh)RT.setSize(rw,rh)}
 function draw(rt,dt){ size();camera(dt,rt);U.uT.value=rt;
-  all.forEach(c=>{c.pose(rt);c.v.root.visible=c===me||c.on!==0&&Math.hypot(c.x-me.x,c.z-me.z)<330&&(G.shot||G.mode=='demo'||!inCar(c))}); props.flush(rt);sparks.flush();bits.flush();for(const o of loose){o.g.position.copy(o.b.p);o.g.quaternion.copy(o.b.q)}
+  if(SET.car==='porsche'&&CAR_STATE.porsche){CAR_STATE.porsche.visible=true;for(const pw of CAR_STATE.wheels){pw.spinGrp.rotation.x=-(me.wr||0);if(pw.front)pw.steerGrp.rotation.y=(me.steer||0)}}all.forEach(c=>{c.pose(rt);c.v.root.visible=c===me||c.on!==0&&Math.hypot(c.x-me.x,c.z-me.z)<330&&(G.shot||G.mode=='demo'||!inCar(c))}); props.flush(rt);sparks.flush();bits.flush();for(const o of loose){o.g.position.copy(o.b.p);o.g.quaternion.copy(o.b.q)}
   // lamps
   lam.length=0;const glow=(c,x,y,z,col,s,face)=>{const p=v1.set(x,y,z);c.v.body.localToWorld(p);let k=1;if(face){v2.set(0,0,face).transformDirection(c.v.root.matrixWorld);v3.copy(cam.position).sub(p).normalize();k=Math.pow(Math.max(0,v2.dot(v3)),1.6)}if(k>.02)lam.push([[p.x,p.y,p.z],[col[0]*k,col[1]*k,col[2]*k,s]])};
   all.forEach(c=>c.v.root.updateMatrixWorld()); let li=0; cops.forEach((c,ci)=>{const on=c.on!==0&&(!c.pk||G.hunt),a=Math.sin(rt*5.4+ci*1.9),r=c.lr=on?cl(.5+a*1.1,0,1):0,b=c.lb=on?cl(.5-a*1.1,0,1):0,hz=cl((Math.hypot(c.x-cam.position.x,c.z-cam.position.z)-4)/22,.10,1);c.v.bar.R.emissiveIntensity=r*9+.3;c.v.bar.B.emissiveIntensity=b*11+.3;if(r>.02)glow(c,-.3,1.25,.18,[4*r*hz,.3*r*hz,.1*r*hz],.8);if(b>.02)glow(c,.3,1.25,.18,[.3*b*hz,.8*b*hz,4.6*b*hz],.8);

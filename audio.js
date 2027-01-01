@@ -37,4 +37,5 @@ export class Snd{
       const dr=Math.max(0,p.drift-.15);S(this.sk.g.gain,p.vF>6?Math.min(.42,dr*1.5):0,.06);S(this.sk.s.playbackRate,(.86+Math.min(.3,dr*.7)+.03*Math.sin(t*9))*sl,.08);S(this.sc.g.gain,Math.min(.55,p.scrape*.6),.04);S(this.sc.s.playbackRate,(.8+.4*sp)*sl)}
     this.sir.forEach((s,i)=>{const c=cops[i],e=this.po?.[i];if(!c||c.on===0){S(s.g.gain,0);e&&S(e.g.gain,0);return}const x=c.x-p.x,z=c.z-p.z,d=Math.hypot(x,z)+.1,rv=((c.vx-p.vx)*x+(c.vz-p.vz)*z)/d,dp=1-cl(rv,-60,60)/340,pan=cl((x*Math.cos(p.yaw)-z*Math.sin(p.yaw))/(d+4),-.8,.8);const y=((t*.33+i*.37)%1),w=(t%9)>5.5?((t*3.1)%1<.5?1:.35):Math.sin(y*Math.PI);S(s.o.frequency,(560+780*w)*dp*(1-slow*.45),.02);S(s.g.gain,c.pk&&c.parked?0:Math.min(.10,1.6/(d+14))*(d<260?1:0),.08);S(s.p.pan,pan,.08);
       if(e){S(e.g.gain,c.rb?0:Math.min(.28,2.4/(d+5)),.08);S(e.s.playbackRate,cl((1400+5200*(c.rpm||.3))/e.r,.4,1.7)*dp*(1-slow*.45),.04);S(e.p.pan,pan,.08)}})}
+  setVol(v){this.vol=cl(v,0,1);const t=this.A.currentTime;this.m.gain.cancelScheduledValues(t);this.m.gain.setTargetAtTime(this.vol,t,.04)}
 }

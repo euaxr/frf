@@ -208,7 +208,7 @@ async function ensurePorsche(){
     const box=new T.Box3().setFromObject(m),sz=new T.Vector3(),ct=new T.Vector3();
     box.getSize(sz);box.getCenter(ct);
     const longest=Math.max(sz.x,sz.z)||1;
-    if(sz.x>sz.z)m.rotation.y=Math.PI/2;
+    m.rotation.y=(sz.x>sz.z?Math.PI/2:0)+Math.PI;
     const sc=4.58/longest;
     m.scale.setScalar(sc);
     wrap.updateMatrixWorld(true);

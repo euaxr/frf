@@ -1,6 +1,6 @@
 // The game: loading, rules, camera, picture.
 import * as T from 'three';
-import {NIGHT,build,SUN,baseY,baseN,nearest,at,tr,N,DS,W,LEN} from './world.js';
+import {NIGHT,build,SUN,baseY,baseN,nearest,at,tr,N,DS,W,LEN,MAP_ID} from './world.js';
 import {loadCar,Car,bump,drive,police,gap} from './car.js';
 import {Body,CAR_PTS,Sparks,Bits,Props} from './crash.js';
 import {Hud} from './hud.js';
@@ -34,7 +34,7 @@ const me=new Car(mkG(),{max:76,acc:12.5,mass:1.45,grip:15});me.hiSteer=true;
 const cops=[0,1,2,3,4].map(()=>new Car(mkV(),{max:80,acc:13.5,mass:1.7,grip:15.5}));
 const CIV_COLS=[0xbac2cc,0x27405c,0x6e1f27,0x343a42,0xd8dce0,0x1f4739,0x5a4632,0x483c63];
 const LANES=[-5.2,-1.8,1.8,5.2];
-const traffic=[0,1,2,3,4,5,6,7,8,9,10,11].map(i=>{const c=new Car(mkG(),{max:38,acc:7.5,mass:1.5,grip:13});c.civ=1;c.id=100+i;c.lane=LANES[i%LANES.length];c.cruise=18+(i%4)*5;c.on=0;c.x=c.z=-9000;const col=CIV_COLS[i%CIV_COLS.length];c.v.root.traverse(o=>{if(o.isMesh&&o.material&&o.material.name==='bmwpaint'){o.material=o.material.clone();o.material.map=null;o.material.color.setHex(col)}});return c});
+const traffic=Array.from({length:24},(_,i)=>{const c=new Car(mkG(),{max:56,acc:10,mass:1.5,grip:13});c.civ=1;c.id=100+i;c.lane=LANES[i%LANES.length];c.cruise=17+(i%5)*4.5;c.on=0;c.x=c.z=-9000;const col=CIV_COLS[i%CIV_COLS.length];c.v.root.traverse(o=>{if(o.isMesh&&o.material&&o.material.name==='bmwpaint'){o.material=o.material.clone();o.material.map=null;o.material.color.setHex(col)}});return c});
 const all=[me,...cops,...traffic];all.forEach(c=>scene.add(c.v.root));
 const pack=[cops[0],cops[3],cops[4]],block=[cops[1],cops[2]];let chase=pack[0];pack.forEach((c,i)=>{c.id=i;c.on=1;c.pk=1});const off=c=>{c.on=0;c.rb=null;c.x=c.z=-9000;c.vx=c.vz=c.vF=0};
 const packN=()=>{const d=getDiff();return G.heat>=3?d.packMax:d.packBase}; // police cars after you at once
@@ -53,22 +53,31 @@ const DIFF={
 };
 const DIFF_KEYS=['free','easy','normal','hard','insane'];
 const INPUT_LABELS={kb:'كيبورد · Keyboard',xbox:'إكس بوكس · Xbox',wheel:'ستيرنج ويل · Wheel'};
-const SET_DEF={diff:'normal',input:'kb',sens:1,accel:1,vol:.72,mute:false,radioVol:.60,traffic:true,trafCount:6,trafSpeed:1,radioIdx:0};
+const DMODES={
+  balanced:{label:'Balanced',ar:'متوازن',        max:76,accBase:12.5,grip:15,steerFloor:.145,steerDecay:28,yawMul:1.68,steerRate:8.5},
+  speed:   {label:'Top Speed',ar:'سرعة عالية',   max:96,accBase:16.5,grip:17,steerFloor:.115,steerDecay:30,yawMul:1.45,steerRate:7.5},
+  agility: {label:'Agility', ar:'مناورات',       max:80,accBase:14.5,grip:18,steerFloor:.190,steerDecay:34,yawMul:2.05,steerRate:11.5},
+  weave:   {label:'Flow Weave',ar:'سرعة + مناورات',max:92,accBase:15.8,grip:21,steerFloor:.175,steerDecay:36,yawMul:1.95,steerRate:12.0}
+};
+const MAP_NAMES={city:'المدينة الأصلية',highway:'طريق سريع',curves:'منحنيات جبلية',oval:'حلبة سريعة'};
+const SET_DEF={diff:'normal',input:'kb',dmode:'weave',sens:1,accel:1,vol:.72,mute:false,radioVol:.60,traffic:true,trafCount:8,trafSpeed:1,radioIdx:0};
 let SET={...SET_DEF};
 try{
   const raw=localStorage.getItem('chase_settings');
-  if(raw){const p=JSON.parse(raw);if(p&&typeof p==='object'){if(DIFF[p.diff])SET.diff=p.diff;if(INPUT_LABELS[p.input])SET.input=p.input;if(isFinite(+p.sens))SET.sens=cl(+p.sens,.5,2);if(isFinite(+p.accel))SET.accel=cl(+p.accel,.6,2);if(isFinite(+p.vol))SET.vol=cl(+p.vol,0,1);if(typeof p.mute==='boolean')SET.mute=p.mute;if(isFinite(+p.radioVol))SET.radioVol=cl(+p.radioVol,0,1);if(typeof p.traffic==='boolean')SET.traffic=p.traffic;if(isFinite(+p.trafCount))SET.trafCount=cl(Math.round(+p.trafCount),0,12);if(isFinite(+p.trafSpeed))SET.trafSpeed=cl(+p.trafSpeed,.6,1.6);if(isFinite(+p.radioIdx))SET.radioIdx=Math.max(0,Math.floor(+p.radioIdx))}}
+  if(raw){const p=JSON.parse(raw);if(p&&typeof p==='object'){if(DIFF[p.diff])SET.diff=p.diff;if(INPUT_LABELS[p.input])SET.input=p.input;if(DMODES[p.dmode])SET.dmode=p.dmode;if(isFinite(+p.sens))SET.sens=cl(+p.sens,.2,4);if(isFinite(+p.accel))SET.accel=cl(+p.accel,.6,2.5);if(isFinite(+p.vol))SET.vol=cl(+p.vol,0,1);if(typeof p.mute==='boolean')SET.mute=p.mute;if(isFinite(+p.radioVol))SET.radioVol=cl(+p.radioVol,0,1);if(typeof p.traffic==='boolean')SET.traffic=p.traffic;if(isFinite(+p.trafCount))SET.trafCount=cl(Math.round(+p.trafCount),0,24);if(isFinite(+p.trafSpeed))SET.trafSpeed=cl(+p.trafSpeed,.3,2.5);if(isFinite(+p.radioIdx))SET.radioIdx=Math.max(0,Math.floor(+p.radioIdx))}}
   else{const sd=localStorage.getItem('chase_diff');if(sd&&DIFF[sd])SET.diff=sd}
 }catch{}
 const saveSet=()=>{try{localStorage.setItem('chase_settings',JSON.stringify(SET));localStorage.setItem('chase_diff',SET.diff)}catch{}};
 const G={mode:'demo',t:0,bust:0,esc:0,hunt:true,score:0,slow:0,slowE:1,nitro:1,view:0,cash:0,heat:1,auto2:0,pop:[],hits:[],shake:0,cut:true,msg:0,diff:SET.diff,cfgOpen:false};
 const getDiff=()=>DIFF[G.diff]||DIFF.normal;
-function applyCarTune(){me.acc=12.5*SET.accel}
+function applyCarTune(){const m=DMODES[SET.dmode]||DMODES.balanced;me.max=m.max;me.acc=m.accBase*SET.accel;me.grip=m.grip;me.tune=m}
 function syncSetUI(){
   const d=getDiff(),tag=$('diffTag');
   if(tag){tag.textContent=d.ar+' · '+d.label;tag.dataset.diff=G.diff}
   document.querySelectorAll('.diff-btn').forEach(b=>b.classList.toggle('on',b.dataset.diff===G.diff));
   document.querySelectorAll('.inp-btn').forEach(b=>b.classList.toggle('on',b.dataset.inp===SET.input));
+  document.querySelectorAll('.dm-btn').forEach(b=>b.classList.toggle('on',b.dataset.dmode===SET.dmode));
+  document.querySelectorAll('.map-btn').forEach(b=>b.classList.toggle('on',b.dataset.map===MAP_ID));
   const ss=$('sensRange'),sv=$('sensVal'),aa=$('accelRange'),av=$('accelVal');
   if(ss)ss.value=SET.sens;if(sv)sv.textContent=SET.sens.toFixed(2)+'x';
   if(aa)aa.value=SET.accel;if(av)av.textContent=SET.accel.toFixed(2)+'x';
@@ -83,10 +92,13 @@ function syncSetUI(){
   updatePadUI();syncRadioUI();syncCCUI();
 }
 function applyVol(){snd?.setVol(SET.mute?0:SET.vol);const ra=$('radioAudio');if(ra)ra.volume=SET.mute?0:SET.radioVol}
-function placeTraffic(c,idx){
-  const offI=me.t.i+Math.round((55+idx*28+R()*22)/DS);
-  c.lane=LANES[idx%LANES.length];c.cruise=17+(idx%4)*5+R()*3;c.on=1;c.out=0;c.rb=null;c.dmg=0;c.hit=0;
-  c.put(offI,c.lane,0,c.cruise*SET.trafSpeed);
+function placeTraffic(c,idx,aheadOnly=false){
+  const distBase=aheadOnly?(95+R()*165):(55+(idx%12)*22+R()*18);
+  const offI=me.t.i+Math.round(distBase/DS);
+  c.lane=LANES[(idx+Math.floor(R()*4))%LANES.length];
+  c.cruise=16+(idx%5)*4.5+R()*4;
+  c.on=1;c.out=0;c.rb=null;c.dmg=0;c.hit=0;c.stuckT=0;
+  c.put(offI,c.lane,0,Math.min(52,c.cruise*SET.trafSpeed));
 }
 function syncTraffic(){const n=SET.traffic?SET.trafCount:0;traffic.forEach((c,i)=>{if(i<n){if(!c.on)placeTraffic(c,i)}else off(c)})}
 // ---- cruise control ----
@@ -122,6 +134,7 @@ async function loadPalestineRadio(){
     if(uniq.length){RAD.list=uniq;if(SET.radioIdx>=uniq.length)SET.radioIdx=0;syncRadioUI()}
   }catch{}
 }
+RAD.tries=0;
 function playRadio(start){
   const ra=$('radioAudio');if(!ra)return;
   if(start!==undefined)RAD.on=start;else RAD.on=!RAD.on;
@@ -130,7 +143,9 @@ function playRadio(start){
   RAD.state='load';syncRadioUI();
   if(ra.src!==s.url)ra.src=s.url;
   ra.volume=SET.mute?0:SET.radioVol;
-  ra.play().then(()=>{RAD.state='live';syncRadioUI()}).catch(()=>{RAD.state='err';syncRadioUI()});
+  ra.play().then(()=>{RAD.tries=0;RAD.state=s.local?'live':'live';syncRadioUI()}).catch(()=>{
+    if(!s.local&&RAD.tries<3){RAD.tries++;shiftRadio(1)}else{RAD.tries=0;RAD.state='err';syncRadioUI()}
+  });
 }
 function shiftRadio(d){
   if(!RAD.list.length)return;
@@ -138,13 +153,26 @@ function shiftRadio(d){
   saveSet();const ra=$('radioAudio');
   if(RAD.on&&ra){ra.src='';playRadio(true)}else syncRadioUI();
 }
+function addLocalSongs(files){
+  const arr=Array.from(files||[]);if(!arr.length)return;
+  const added=arr.map(f=>({name:'🎵 '+f.name.replace(/\.[^.]+$/,''),url:URL.createObjectURL(f),local:true}));
+  const firstIdx=RAD.list.length;
+  RAD.list=RAD.list.concat(added);
+  SET.radioIdx=firstIdx;RAD.tries=0;
+  playRadio(true);
+  if(G.mode=='play')pop('Added '+added.length+' song(s)','أغاني من جهازك','gold');
+}
+$('radioAudio')?.addEventListener('ended',()=>{const s=curStation();if(s&&s.local)shiftRadio(1)});
+$('radioAudio')?.addEventListener('error',()=>{if(!RAD.on)return;const s=curStation();if(s&&!s.local&&RAD.tries<3){RAD.tries++;shiftRadio(1)}else{RAD.state='err';syncRadioUI()}});
 loadPalestineRadio();
 function toggleCfg(force){
   const el=$('settings');if(!el)return;
   G.cfgOpen=force===undefined?!G.cfgOpen:!!force;
   el.classList.toggle('open',G.cfgOpen);
-  if(G.cfgOpen)syncSetUI();
+  if(G.cfgOpen){snd?.setVol(0);syncSetUI()}else{applyVol();last=performance.now()}
 }
+function setDriveMode(id){if(!DMODES[id])return;SET.dmode=id;applyCarTune();saveSet();syncSetUI();if(G.mode=='play')pop('Mode: '+DMODES[id].label,DMODES[id].ar,'gold')}
+function selectMap(id){if(!MAP_NAMES[id])return;try{localStorage.setItem('chase_map',id)}catch{}if(id===MAP_ID){toggleCfg(false);return}const u=new URL(location.href);u.searchParams.set('map',id);location.href=u.toString()}
 function setDiff(id,notify=false){
   if(!DIFF[id])return;const ch=G.diff!==id;G.diff=SET.diff=id;saveSet();syncSetUI();
   if(G.mode=='demo'&&ch){reset();return}
@@ -228,6 +256,11 @@ $('radPrev')?.addEventListener('pointerdown',e=>{e.stopPropagation();shiftRadio(
 $('radPlay')?.addEventListener('pointerdown',e=>{e.stopPropagation();playRadio()});
 $('radNext')?.addEventListener('pointerdown',e=>{e.stopPropagation();shiftRadio(1)});
 $('sideHud')?.addEventListener('pointerdown',e=>e.stopPropagation());
+document.querySelectorAll('.dm-btn').forEach(b=>b.addEventListener('pointerdown',e=>{e.stopPropagation();setDriveMode(b.dataset.dmode)}));
+document.querySelectorAll('.map-btn').forEach(b=>b.addEventListener('pointerdown',e=>{e.stopPropagation();selectMap(b.dataset.map)}));
+$('addLocalBtn')?.addEventListener('pointerdown',e=>{e.stopPropagation();$('localSongs')?.click()});
+$('addLocalSet')?.addEventListener('pointerdown',e=>{e.stopPropagation();$('localSongs')?.click()});
+$('localSongs')?.addEventListener('change',e=>{e.stopPropagation();addLocalSongs(e.target.files);e.target.value=''});
 addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey)return;
   if(e.code==='Escape'&&G.cfgOpen){toggleCfg(false);return}
@@ -285,12 +318,12 @@ function step(dt){ G.t+=dt;me.dmg=Math.max(0,me.dmg-dt*.012);
     const kThr=K.ArrowUp||K.KeyW?1:0,kBrk=K.ArrowDown||K.KeyS?1:0,kStr=Rr-L;
     const manThr=Math.max(kThr,gp?gp.throttle:0),manBrk=Math.max(kBrk,gp?gp.brake:0);
     c.hand=!!K.Space||!!(gp&&gp.hand);
-    if(CC.on&&(manBrk>.12||c.hand)){CC.on=false;syncCCUI()}
-    const ccThr=CC.on?cl(((CC.kmh/3.6)-me.vF)*.25,0,1):0;
+    const ccYield=manBrk>.05||c.hand;
+    const ccThr=(CC.on&&!ccYield)?cl(((CC.kmh/3.6)-me.vF)*.25,0,1):0;
     c.throttle=Math.max(manThr,ccThr);
     c.brake=manBrk;
     const rawStr=gp&&Math.abs(gp.steer)>0?gp.steer:kStr;
-    c.steer=cl(rawStr*SET.sens,-1.25,1.25);
+    c.steer=cl(rawStr*SET.sens,-1.75,1.75);
     c.nitro=(!!(K.ShiftLeft||K.ShiftRight)||!!(gp&&gp.nitro))&&G.nitro>.02;
     if(!c.steer&&!c.hand&&me.vF>8&&SET.input==='kb'){const i=W(me.t.i+4),y=Math.atan2(-tr.tx[i],-tr.tz[i])-me.yaw,a=Math.atan2(Math.sin(y),Math.cos(y));if(Math.abs(a)<.5)me.yaw+=a*Math.min(1,dt*.5)}}   // gentle help to stay with the road
   G.nitro=cl(G.nitro+(c.nitro&&c.throttle?-dt/4.5:dt/11*(me.drift>.18?3:1)),0,1); me.thr+=((c.throttle||0)-(me.thr||0))*Math.min(1,dt*10); if(!isFinite(me.thr))me.thr=0;
@@ -302,9 +335,10 @@ function step(dt){ G.t+=dt;me.dmg=Math.max(0,me.dmg-dt*.012);
   for(let i=0;i<traffic.length;i++){
     const tc=traffic[i];if(i>=tOn){if(tc.on)off(tc);continue}
     if(!tc.on){placeTraffic(tc,i);continue}
-    if(tc.rb){flying(tc,dt);const gd=gap(tc,me);if(gd>130||gd<-280)placeTraffic(tc,i);continue}
-    const gd=gap(tc,me);if(gd>130||gd<-280){placeTraffic(tc,i);continue}
-    let want=tc.cruise*SET.trafSpeed;
+    if(tc.rb){flying(tc,dt);const gd=gap(tc,me);if(gd>95||gd<-230)placeTraffic(tc,i,true);continue}
+    const gd=gap(tc,me);tc.stuckT=Math.abs(tc.vF)<2.2?(tc.stuckT||0)+dt:0;
+    if(gd>95||gd<-230||tc.stuckT>3.2||tc.dmg>=.95){placeTraffic(tc,i,true);continue}
+    let want=Math.min(56,tc.cruise*SET.trafSpeed);
     for(const o of all){if(o===tc||!o.on||o.rb)continue;const q=gap(tc,o);if(q>0&&q<18&&Math.abs(tc.t.lat-o.t.lat)<2.2)want=Math.min(want,Math.max(5,o.vF-2))}
     drive(tc,tc.lane,want,ai);tc.step(dt,ai);
   }
@@ -378,7 +412,7 @@ function hud(dt=.016){if(G.mode!='play')return;const d=Math.round(Math.hypot(cha
 // ---- loop ----
 let tk=false,last=0,acc=0,fr=0,ft=0,rt=0,raised=0,slow=0;
 function sim(dt){const sl=K.KeyF&&G.mode=='play'&&G.slowE>.02;G.slowE=cl(G.slowE+(sl?-dt/4:dt/12),0,1);G.slow+=((sl?1:0)-G.slow)*Math.min(1,dt*7);G.cine=Math.max(0,(G.cine||0)-dt);G.cs=(G.cs||0)+((G.cine>0?1:0)-(G.cs||0))*Math.min(1,dt*(G.cine>0?22:4));const g=dt*(1-.68*G.slow)*(1-.74*G.cs);acc+=g;let n=0;while(acc>1/120&&n++<12){step(1/120);acc-=1/120}if(n>=12)acc=0;rt+=g;return g}
-function frame(t){requestAnimationFrame(frame);const dt=Math.min(.1,(t-last)/1000);last=t;if(document.hidden)return;const g=sim(dt);draw(rt,g);if(snd&&(tk=!tk))snd.up(me,G.hunt&&!chase.rb?[chase,near2()]:[near2()],rt,Math.max(G.slow,(G.cs||0)*.8));hud(dt);
+function frame(t){requestAnimationFrame(frame);const dt=Math.min(.1,(t-last)/1000);last=t;if(document.hidden)return;if(G.cfgOpen){if(SET.input!=='kb'&&Math.floor(t/300)!==G._gpT){G._gpT=Math.floor(t/300);updatePadUI()}return}const g=sim(dt);draw(rt,g);if(snd&&(tk=!tk))snd.up(me,G.hunt&&!chase.rb?[chase,near2()]:[near2()],rt,Math.max(G.slow,(G.cs||0)*.8));hud(dt);
   fr++;ft+=dt;if(ft>1){const f=fr/ft;$('fps').textContent=Math.round(f)+' fps';G.fps=f;if(document.hasFocus()){if(G.try){const q=G.try;G.try=0;if(f<q.f*1.07&&f>24){level=q.l;G.capped=1}} // fewer pixels did not help: the computer itself limits the rate (battery saver)
     else if(f<48&&!(G.capped&&f>27)){if(++slow>1&&level<LV.length-1){G.try={f,l:level};level++;slow=0}}else{slow=0;if(f>72&&level>0&&raised<3){level--;raised++}}}fr=ft=0}}
 const near2=()=>block.reduce((a,b)=>Math.hypot(a.x-me.x,a.z-me.z)<Math.hypot(b.x-me.x,b.z-me.z)?a:b);

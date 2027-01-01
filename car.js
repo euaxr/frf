@@ -143,9 +143,12 @@ export class Car{
       const top=this.max*(c.nitro?1.16:1); let a=0;
       if(c.throttle)a+=c.throttle*this.acc*Math.max(-.4,1-Math.pow(Math.max(vF,0)/top,2.2))*(this.shift>0?.35:1); if(c.nitro&&c.throttle)a+=6.5*Math.max(0,1-vF/top);
       if(c.brake)a-=vF>1?19*c.brake:(vF>-11?7*c.brake:0); if(!c.throttle&&!c.brake)a-=Math.sign(vF)*Math.min(sp/dt,1.6); a-=vF*sp*.00035; vF+=a*dt;
-      const mx=this.hiSteer?(.145+.48*Math.exp(-sp/28)):(.055+.50*Math.exp(-sp/15)); this.steer+=(c.steer*mx-this.steer)*Math.min(1,dt*(Math.abs(c.steer)>.05?(this.hiSteer?8.5:6.5):10));
+      const tn=this.tune;
+      const mx=tn?(tn.steerFloor+.48*Math.exp(-sp/tn.steerDecay)):this.hiSteer?(.145+.48*Math.exp(-sp/28)):(.055+.50*Math.exp(-sp/15));
+      const sr=tn?tn.steerRate:(this.hiSteer?8.5:6.5);
+      this.steer+=(c.steer*mx-this.steer)*Math.min(1,dt*(Math.abs(c.steer)>.05?sr:11));
       const hb=c.hand&&sp>8; if(hb)vF-=Math.sign(vF)*6*dt;
-      let want=-vF/2.7*Math.tan(this.steer); const lim=(hb?27:this.grip*(this.hiSteer?1.68:1.22))/Math.max(sp,4); want=Math.max(-lim,Math.min(lim,want)); if(hb)want*=1.35;
+      let want=-vF/2.7*Math.tan(this.steer); const lim=(hb?27:this.grip*(tn?tn.yawMul:(this.hiSteer?1.68:1.22)))/Math.max(sp,4); want=Math.max(-lim,Math.min(lim,want)); if(hb)want*=1.35;
       this.yr=(this.yr||0)+(want-(this.yr||0))*Math.min(1,dt*(hb?4.5:8)); this.spin*=Math.exp(-dt*2.6); this.yaw+=(this.yr+this.spin)*dt;
       const slip=Math.abs(vL)/(sp+3); this.drift=slip; const g=(hb?1.1:slip>.16?3.0:7.5)*(this.grip/14); const nl=vL*Math.exp(-g*dt); vF+=Math.abs(vL-nl)*.35*Math.sign(vF)*(c.throttle||0); vL=nl;
       // velocity keeps its old direction while the body turns: that is the drift

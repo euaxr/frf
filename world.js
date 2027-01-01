@@ -48,7 +48,15 @@ export const baseY=(x,z)=>6*Math.sin(x*.0061+1)+5*Math.sin(z*.0068+.4)+4*Math.si
 export function baseN(x,z,o){const e=2;return o.set(baseY(x-e,z)-baseY(x+e,z),2*e,baseY(x,z-e)-baseY(x,z+e)).normalize()}
 
 // ---------- the track: a closed curve, cut into equal 2 m steps ----------
-const P=[[0,260],[0,-120],[-30,-480],[90,-800],[380,-900],[640,-760],[660,-470],[800,-200],[930,110],[800,400],[540,500],[330,430],[160,520]];
+const MAPS={
+  city:   [[0,260],[0,-120],[-30,-480],[90,-800],[380,-900],[640,-760],[660,-470],[800,-200],[930,110],[800,400],[540,500],[330,430],[160,520]],
+  highway:[[80,580],[80,100],[80,-380],[80,-860],[220,-1020],[520,-1020],[660,-860],[660,-380],[660,100],[660,580],[520,740],[220,740]],
+  curves: [[0,400],[-120,120],[140,-100],[-130,-360],[120,-640],[40,-900],[360,-980],[640,-820],[520,-540],[780,-300],[620,-40],[880,220],[660,500],[340,420],[140,620]],
+  oval:   [[0,340],[0,-40],[0,-440],[0,-760],[180,-960],[540,-960],[720,-760],[720,-440],[720,-40],[720,340],[540,540],[180,540]]
+};
+let _mk='city';try{const q=new URLSearchParams(location.search).get('map')||localStorage.getItem('chase_map');if(q&&MAPS[q])_mk=q}catch{}
+export const MAP_ID=_mk;
+const P=MAPS[_mk];
 const curve=new T.CatmullRomCurve3(P.map(p=>new T.Vector3(p[0],0,p[1])),true,'centripetal'); curve.arcLengthDivisions=4000;
 export const LEN=curve.getLength(), N=Math.round(LEN/2), DS=LEN/N, HW=7.4, RAIL=8.7;
 export const tr={x:new Float32Array(N),z:new Float32Array(N),tx:new Float32Array(N),tz:new Float32Array(N),k:new Float32Array(N)};

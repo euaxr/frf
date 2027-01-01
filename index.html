@@ -26,9 +26,9 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .sp-sec{background:#070b12cc;border:1px solid #ffffff16;border-right:3px solid #ffb21f99;border-radius:5px;padding:11px 13px;margin-bottom:10px}.sp-sec.red{border-right-color:#ff3220}.sp-sec.blue{border-right-color:#4fb8ff}.sp-sec.grn{border-right-color:#4de08a}
 .sp-lbl{display:flex;justify-content:space-between;align-items:center;font:800 15px/1.2 BC;color:#ffffffe8;margin-bottom:8px;letter-spacing:.02em}.sp-lbl em{font-style:normal;color:#ffb21f;font-size:15px;direction:ltr}
 .sp-row{display:flex;gap:6px;flex-wrap:wrap}
-.diff-btn,.inp-btn,.dm-btn,.map-btn{flex:1 1 auto;cursor:pointer;font:800 15px/1 BC;letter-spacing:.02em;color:#ffffffcc;background:#131a27;border:1px solid #ffffff2b;padding:8px 10px 9px;transform:skewX(-12deg);transition:all .12s;text-align:center}.diff-btn b,.inp-btn b,.dm-btn b,.map-btn b{display:inline-block;transform:skewX(12deg);pointer-events:none}
-.diff-btn:hover,.inp-btn:hover,.dm-btn:hover,.map-btn:hover{border-color:#ffb21fcc;color:#fff;transform:skewX(-12deg) translateY(-1px)}
-.diff-btn.on,.inp-btn.on,.dm-btn.on,.map-btn.on{color:#11151b;background:#ffb21f;border-color:#ffb21f;box-shadow:0 0 14px #ffb21f66}
+.diff-btn,.inp-btn,.dm-btn,.map-btn,.car-btn{flex:1 1 auto;cursor:pointer;font:800 15px/1 BC;letter-spacing:.02em;color:#ffffffcc;background:#131a27;border:1px solid #ffffff2b;padding:8px 10px 9px;transform:skewX(-12deg);transition:all .12s;text-align:center}.diff-btn b,.inp-btn b,.dm-btn b,.map-btn b,.car-btn b{display:inline-block;transform:skewX(12deg);pointer-events:none}
+.diff-btn:hover,.inp-btn:hover,.dm-btn:hover,.map-btn:hover,.car-btn:hover{border-color:#ffb21fcc;color:#fff;transform:skewX(-12deg) translateY(-1px)}
+.diff-btn.on,.inp-btn.on,.dm-btn.on,.map-btn.on,.car-btn.on{color:#11151b;background:#ffb21f;border-color:#ffb21f;box-shadow:0 0 14px #ffb21f66}
 .diff-btn[data-diff=free].on{background:#5cc8ff;border-color:#5cc8ff;box-shadow:0 0 14px #5cc8ff66}
 .diff-btn[data-diff=easy].on{background:#4de08a;border-color:#4de08a;box-shadow:0 0 14px #4de08a66}
 .diff-btn[data-diff=hard].on{background:#ff7e29;border-color:#ff7e29;box-shadow:0 0 14px #ff7e2966}
@@ -120,6 +120,14 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
         <button type="button" class="diff-btn" data-diff="insane"><b><kbd>4</kbd>مستحيل</b></button>
       </div>
     </div>
+    <div class="sp-sec blue">
+      <div class="sp-lbl"><span>كراج السيارات (Garage)</span><em>3D Model</em></div>
+      <div class="sp-row">
+        <button type="button" class="car-btn on" data-car="bmw"><b>BMW M3 (الأصلية)</b></button>
+        <button type="button" class="car-btn" data-car="porsche"><b>Porsche GT3 RS</b></button>
+      </div>
+      <div class="pad-stat" id="carStat">اختر سيارتك · للبورش ارفع ملفاتها داخل a/porsche/</div>
+    </div>
     <div class="sp-sec grn">
       <div class="sp-lbl"><span>وضع القيادة (Driving Mode)</span><em>Handling</em></div>
       <div class="sp-row">
@@ -165,7 +173,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
         </div>
       </div>
     </div>
-    <div class="sp-foot"><span style="font-size:13px;color:#ffffff80">تُحفظ الإعدادات تلقائياً · اضغط Esc أو O للرجوع</span><button type="button" class="sp-btn pri" id="closeSet">استئناف اللعب · Resume</button></div>
+    <div class="sp-foot"><span style="font-size:13px;color:#ffffff80">تُحفظ الإعدادات تلقائياً · Porsche GT3 RS by Black Snow (CC-BY-4.0)</span><button type="button" class="sp-btn pri" id="closeSet">استئناف اللعب · Resume</button></div>
   </div>
 </div>
 <div id="fps"></div>

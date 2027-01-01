@@ -60,11 +60,11 @@ const DMODES={
   weave:   {label:'Flow Weave',ar:'سرعة + مناورات',max:92,accBase:15.8,grip:21,steerFloor:.175,steerDecay:36,yawMul:1.95,steerRate:12.0}
 };
 const MAP_NAMES={city:'المدينة الأصلية',highway:'طريق سريع',curves:'منحنيات جبلية',oval:'حلبة سريعة'};
-const SET_DEF={diff:'normal',input:'kb',dmode:'weave',sens:1,accel:1,vol:.72,mute:false,radioVol:.60,traffic:true,trafCount:8,trafSpeed:1,radioIdx:0};
+const SET_DEF={diff:'normal',input:'kb',dmode:'weave',car:'bmw',sens:1,accel:1,vol:.72,mute:false,radioVol:.60,traffic:true,trafCount:8,trafSpeed:1,radioIdx:0};
 let SET={...SET_DEF};
 try{
   const raw=localStorage.getItem('chase_settings');
-  if(raw){const p=JSON.parse(raw);if(p&&typeof p==='object'){if(DIFF[p.diff])SET.diff=p.diff;if(INPUT_LABELS[p.input])SET.input=p.input;if(DMODES[p.dmode])SET.dmode=p.dmode;if(isFinite(+p.sens))SET.sens=cl(+p.sens,.2,4);if(isFinite(+p.accel))SET.accel=cl(+p.accel,.6,2.5);if(isFinite(+p.vol))SET.vol=cl(+p.vol,0,1);if(typeof p.mute==='boolean')SET.mute=p.mute;if(isFinite(+p.radioVol))SET.radioVol=cl(+p.radioVol,0,1);if(typeof p.traffic==='boolean')SET.traffic=p.traffic;if(isFinite(+p.trafCount))SET.trafCount=cl(Math.round(+p.trafCount),0,24);if(isFinite(+p.trafSpeed))SET.trafSpeed=cl(+p.trafSpeed,.3,2.5);if(isFinite(+p.radioIdx))SET.radioIdx=Math.max(0,Math.floor(+p.radioIdx))}}
+  if(raw){const p=JSON.parse(raw);if(p&&typeof p==='object'){if(DIFF[p.diff])SET.diff=p.diff;if(INPUT_LABELS[p.input])SET.input=p.input;if(DMODES[p.dmode])SET.dmode=p.dmode;if(p.car==='bmw'||p.car==='porsche')SET.car=p.car;if(isFinite(+p.sens))SET.sens=cl(+p.sens,.2,4);if(isFinite(+p.accel))SET.accel=cl(+p.accel,.6,2.5);if(isFinite(+p.vol))SET.vol=cl(+p.vol,0,1);if(typeof p.mute==='boolean')SET.mute=p.mute;if(isFinite(+p.radioVol))SET.radioVol=cl(+p.radioVol,0,1);if(typeof p.traffic==='boolean')SET.traffic=p.traffic;if(isFinite(+p.trafCount))SET.trafCount=cl(Math.round(+p.trafCount),0,24);if(isFinite(+p.trafSpeed))SET.trafSpeed=cl(+p.trafSpeed,.3,2.5);if(isFinite(+p.radioIdx))SET.radioIdx=Math.max(0,Math.floor(+p.radioIdx))}}
   else{const sd=localStorage.getItem('chase_diff');if(sd&&DIFF[sd])SET.diff=sd}
 }catch{}
 const saveSet=()=>{try{localStorage.setItem('chase_settings',JSON.stringify(SET));localStorage.setItem('chase_diff',SET.diff)}catch{}};
@@ -78,6 +78,7 @@ function syncSetUI(){
   document.querySelectorAll('.inp-btn').forEach(b=>b.classList.toggle('on',b.dataset.inp===SET.input));
   document.querySelectorAll('.dm-btn').forEach(b=>b.classList.toggle('on',b.dataset.dmode===SET.dmode));
   document.querySelectorAll('.map-btn').forEach(b=>b.classList.toggle('on',b.dataset.map===MAP_ID));
+  document.querySelectorAll('.car-btn').forEach(b=>b.classList.toggle('on',b.dataset.car===SET.car));
   const ss=$('sensRange'),sv=$('sensVal'),aa=$('accelRange'),av=$('accelVal');
   if(ss)ss.value=SET.sens;if(sv)sv.textContent=SET.sens.toFixed(2)+'x';
   if(aa)aa.value=SET.accel;if(av)av.textContent=SET.accel.toFixed(2)+'x';
@@ -173,6 +174,70 @@ function toggleCfg(force){
 }
 function setDriveMode(id){if(!DMODES[id])return;SET.dmode=id;applyCarTune();saveSet();syncSetUI();if(G.mode=='play')pop('Mode: '+DMODES[id].label,DMODES[id].ar,'gold')}
 function selectMap(id){if(!MAP_NAMES[id])return;try{localStorage.setItem('chase_map',id)}catch{}if(id===MAP_ID){toggleCfg(false);return}const u=new URL(location.href);u.searchParams.set('map',id);location.href=u.toString()}
+// ---- garage / Porsche GT3 RS loader ----
+const CAR_STATE={porsche:null,loading:false,bmwMeshes:null};
+function setCarStat(msg,ok=false){const el=$('carStat');if(!el)return;el.textContent=msg;el.classList.toggle('on',ok)}
+function hideBMW(hide){
+  if(!CAR_STATE.bmwMeshes){
+    CAR_STATE.bmwMeshes=[];
+    me.v.body.children.forEach(ch=>{if(ch!==CAR_STATE.porsche)CAR_STATE.bmwMeshes.push(ch)});
+  }
+  CAR_STATE.bmwMeshes.forEach(ch=>ch.visible=!hide);
+  me.v.wheels?.forEach(w=>{if(w?.h)w.h.visible=!hide});
+}
+async function loadGLTFLoader(){
+  const urls=[
+    './lib/examples/jsm/loaders/GLTFLoader.js',
+    'https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/loaders/GLTFLoader.js',
+    'https://unpkg.com/three@0.187.0/examples/jsm/loaders/GLTFLoader.js'
+  ];
+  for(const u of urls){try{const m=await import(u);if(m?.GLTFLoader)return m.GLTFLoader}catch{}}
+  throw new Error('GLTFLoader unavailable');
+}
+async function ensurePorsche(){
+  if(CAR_STATE.porsche)return CAR_STATE.porsche;
+  if(CAR_STATE.loading)return null;
+  CAR_STATE.loading=true;setCarStat('جاري تحميل Porsche GT3 RS…');
+  try{
+    const GLTFLoader=await loadGLTFLoader();
+    const gltf=await new GLTFLoader().loadAsync('a/porsche/scene.gltf');
+    const wrap=new T.Group(),m=gltf.scene;
+    m.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.layers.enable(1);if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(mt=>{if('envMapIntensity' in mt)mt.envMapIntensity=1.1})}}});
+    wrap.add(m);
+    wrap.updateMatrixWorld(true);
+    const box=new T.Box3().setFromObject(m),sz=new T.Vector3(),ct=new T.Vector3();
+    box.getSize(sz);box.getCenter(ct);
+    const longest=Math.max(sz.x,sz.z)||1;
+    if(sz.x>sz.z)m.rotation.y=Math.PI/2;
+    const sc=4.58/longest;
+    m.scale.setScalar(sc);
+    wrap.updateMatrixWorld(true);
+    const box2=new T.Box3().setFromObject(m),ct2=new T.Vector3();
+    box2.getCenter(ct2);
+    m.position.set(-ct2.x,-box2.min.y,-ct2.z);
+    CAR_STATE.porsche=wrap;
+    me.v.body.add(wrap);
+    setCarStat('Porsche GT3 RS جاهزة!',true);
+    return wrap;
+  }catch(e){
+    setCarStat('ارفع مجلد البورش داخل a/porsche/ على GitHub (scene.gltf + scene.bin + textures)');
+    return null;
+  }finally{CAR_STATE.loading=false}
+}
+async function selectCar(id){
+  if(id!=='bmw'&&id!=='porsche')return;
+  SET.car=id;saveSet();syncSetUI();
+  if(id==='bmw'){
+    if(CAR_STATE.porsche)CAR_STATE.porsche.visible=false;
+    hideBMW(false);setCarStat('BMW M3 جاهزة!',true);
+    if(G.mode=='play')pop('Car: BMW M3','','');
+    return;
+  }
+  const p=await ensurePorsche();
+  if(!p){SET.car='bmw';saveSet();syncSetUI();hideBMW(false);return}
+  hideBMW(true);p.visible=true;
+  if(G.mode=='play')pop('Car: Porsche GT3 RS','992','gold');
+}
 function setDiff(id,notify=false){
   if(!DIFF[id])return;const ch=G.diff!==id;G.diff=SET.diff=id;saveSet();syncSetUI();
   if(G.mode=='demo'&&ch){reset();return}
@@ -258,6 +323,8 @@ $('radNext')?.addEventListener('pointerdown',e=>{e.stopPropagation();shiftRadio(
 $('sideHud')?.addEventListener('pointerdown',e=>e.stopPropagation());
 document.querySelectorAll('.dm-btn').forEach(b=>b.addEventListener('pointerdown',e=>{e.stopPropagation();setDriveMode(b.dataset.dmode)}));
 document.querySelectorAll('.map-btn').forEach(b=>b.addEventListener('pointerdown',e=>{e.stopPropagation();selectMap(b.dataset.map)}));
+document.querySelectorAll('.car-btn').forEach(b=>b.addEventListener('pointerdown',e=>{e.stopPropagation();selectCar(b.dataset.car)}));
+if(SET.car==='porsche')selectCar('porsche');
 $('addLocalBtn')?.addEventListener('pointerdown',e=>{e.stopPropagation();$('localSongs')?.click()});
 $('addLocalSet')?.addEventListener('pointerdown',e=>{e.stopPropagation();$('localSongs')?.click()});
 $('localSongs')?.addEventListener('change',e=>{e.stopPropagation();addLocalSongs(e.target.files);e.target.value=''});
